@@ -18,3 +18,38 @@ Support thresholds are explicit and versioned; the proposed defaults are three o
 ## Verification
 
 Run `python schemas/generate_schema.py` followed by `python -m pytest tests/test_api_contracts.py -q` in the chosen dependency environment. Compare the generated artifact to the committed artifact under matching versions. Tests establish structural consistency, not operational service correctness, authentication, empirical detector performance or consumer acceptance. Keep TASK-04 open (`Refs #6`) until remaining acceptance criteria are met.
+
+
+## Contextual metric and simulation validation
+
+Following the independent TASK-04 review, the contract
+enforces the following additional semantic invariants:
+
+- Deterministic KPI collections reject estimated values.
+- Numeric simulation outputs must use estimated status.
+- Simulation outputs may be unavailable, with null values
+  and explicit reasons.
+- Not-run and failed scenarios cannot expose numeric outputs
+  under the conservative initial scaffold policy.
+- Simulation outputs cannot claim detector evidence categories.
+- Simulation evidence references must resolve to deterministic
+  evidence records within the enclosing analysis result revision.
+
+Simulation provenance describes the estimation method.
+Referenced deterministic evidence represents supporting inputs,
+not proof that simulated values were observed in the source log.
+
+Reference resolution does not establish artifact authenticity,
+authorization, or simulation correctness. These responsibilities
+remain with future application services.
+
+The treatment of partial results from failed simulations,
+dedicated simulation artifact provenance and simulation-specific
+evidence records remains subject to collective design review.
+
+These contextual constraints are enforced through Pydantic
+model validators and are not necessarily fully expressible
+in the generated OpenAPI JSON Schema.
+
+The AV-01--AV-05 findings are covered by explicit regression
+tests, alongside positive controls and additional boundary cases.

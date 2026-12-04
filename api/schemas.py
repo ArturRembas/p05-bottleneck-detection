@@ -609,8 +609,40 @@ class SimulationScenarioResult(ContractModel):
     scenario_id: str = Field(min_length=1)
     status: SimulationStatus
     assumptions: list[str] = Field(default_factory=list)
-    outputs: list[ProcessKPI] = Field(default_factory=list)
+    outputs: list[ProcessKPI] = Field(
+        default_factory=list,
+        description=(
+            "Numeric simulation outputs must be estimated. "
+            "Non-completed scenarios cannot expose numeric outputs."
+        ),
+    )
     limitations: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_simulation_outputs(self) -> "SimulationScenarioResult":
+        for output in self.outputs:
+            if output.status not in {
+                MetricStatus.ESTIMATED,
+                MetricStatus.UNAVAILABLE,
+            }:
+                raise ValueError(
+                    "Simulation outputs must be estimated or unavailable"
+                )
+
+            if (
+                self.status != SimulationStatus.COMPLETED
+                and output.value is not None
+            ):
+                raise ValueError(
+                    "Non-completed simulations cannot expose numeric outputs"
+                )
+
+            if output.provenance.evidence_category is not None:
+                raise ValueError(
+                    "Simulation outputs cannot claim detector evidence categories"
+                )
+
+        return self
 
 
 class PublicationState(str, Enum):
@@ -656,12 +688,19 @@ class AnalysisResultPayload(ContractModel):
             raise ValueError("Duplicate evidence identifiers")
         refs = set()
         for item in self.kpis:
+            if item.status == MetricStatus.ESTIMATED:
+                raise ValueError(
+                    "Deterministic KPI collection cannot contain estimated values"
+                )
             refs.update(item.provenance.evidence_refs)
         for item in self.candidate_bottlenecks:
             refs.update(item.evidence_refs)
             refs.update(item.primary_metric.provenance.evidence_refs)
         for item in self.ai_interpretations:
             refs.update(item.evidence_refs)
+        for scenario in self.simulated_scenarios:
+            for output in scenario.outputs:
+                refs.update(output.provenance.evidence_refs)
         if not refs <= ids:
             raise ValueError("Evidence references must resolve within the result revision")
         return self

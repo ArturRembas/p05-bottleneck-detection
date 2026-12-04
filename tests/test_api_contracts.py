@@ -636,3 +636,269 @@ def test_generated_openapi_consistency():
     ids = [operation['operationId'] for methods in app.openapi()['paths'].values()
            for operation in methods.values() if isinstance(operation, dict) and 'operationId' in operation]
     assert len(ids) == len(set(ids))
+
+
+# =====================================================================
+# TASK-04: contextual metric and simulation regression tests
+# =====================================================================
+
+def semantic_regression_metric(
+    status="derived",
+    value=120.0,
+    evidence_refs=None,
+):
+    return {
+        "metric": "processing_time",
+        "value": value,
+        "unit": "seconds",
+        "status": status,
+        "time_semantics": "processing_duration",
+        "sample_size": 3 if value is not None else 0,
+        "provenance": {
+            "method": "test_method",
+            "evidence_refs": evidence_refs or [],
+        },
+        "unavailable_reason": (
+            "No available result"
+            if status == "unavailable"
+            else None
+        ),
+    }
+
+
+def semantic_regression_report():
+    from api.schemas import CapabilityReport
+
+    capability = {
+        "status": "available",
+        "runtime_implemented": False,
+    }
+
+    return {
+        "analysis_id": "analysis-test",
+        "timestamp": "2026-12-04T10:00:00Z",
+        "result_revision": "revision-1",
+        "execution_status": "completed",
+        "source": {
+            "format": "csv",
+            "canonical_schema_version": "0.1.0",
+            "confirmed_mapping": {
+                **mapping_request(),
+                "approval_ref": "approval-test",
+                "status": "confirmed",
+                "actor_ref": "test-supervisor",
+                "confirmed_at": "2026-12-04T09:00:00Z",
+            },
+            "source_timestamp_semantics": "completion",
+            "case_notion": "production-order",
+            "normalized_timezone": "UTC",
+            "quality_report_ref": "quality-test",
+        },
+        "capabilities": {
+            name: dict(capability)
+            for name in CapabilityReport.model_fields
+        },
+        "evidence": [
+            {
+                "evidence_id": "ev-01",
+                "description": "Deterministic input evidence",
+                "artifact_ref": "artifact-test",
+            },
+        ],
+    }
+
+
+def semantic_regression_scenario(
+    output=None,
+    status="completed",
+):
+    return {
+        "scenario_id": "scenario-test",
+        "status": status,
+        "assumptions": ["Controlled synthetic scenario"],
+        "outputs": [] if output is None else [output],
+    }
+
+
+def test_pc01_deterministic_kpi_accepted():
+    from api.schemas import AnalysisResultPayload
+
+    report = semantic_regression_report()
+    report["kpis"] = [
+        semantic_regression_metric(
+            evidence_refs=["ev-01"]
+        )
+    ]
+
+    result = AnalysisResultPayload(**report)
+    assert result.kpis[0].status == MetricStatus.DERIVED
+
+
+def test_pc02_estimated_simulation_accepted():
+    from api.schemas import AnalysisResultPayload
+
+    report = semantic_regression_report()
+    report["simulated_scenarios"] = [
+        semantic_regression_scenario(
+            semantic_regression_metric(
+                status="estimated",
+                evidence_refs=["ev-01"],
+            )
+        )
+    ]
+
+    result = AnalysisResultPayload(**report)
+    assert (
+        result.simulated_scenarios[0].outputs[0].status
+        == MetricStatus.ESTIMATED
+    )
+
+
+def test_av01_estimated_deterministic_kpi_rejected():
+    from api.schemas import AnalysisResultPayload
+
+    report = semantic_regression_report()
+    report["kpis"] = [semantic_regression_metric()]
+    AnalysisResultPayload(**report)
+
+    report["kpis"][0]["status"] = "estimated"
+
+    with pytest.raises(
+        ValidationError,
+        match="Deterministic KPI collection",
+    ):
+        AnalysisResultPayload(**report)
+
+
+@pytest.mark.parametrize(
+    "status",
+    ["measured", "derived"],
+    ids=["AV-02", "AV-03"],
+)
+def test_simulation_observed_status_rejected(status):
+    from api.schemas import SimulationScenarioResult
+
+    scenario = semantic_regression_scenario(
+        semantic_regression_metric(status="estimated")
+    )
+    SimulationScenarioResult(**scenario)
+
+    scenario["outputs"][0]["status"] = status
+
+    with pytest.raises(
+        ValidationError,
+        match="Simulation outputs must be estimated or unavailable",
+    ):
+        SimulationScenarioResult(**scenario)
+
+
+def test_av04_unknown_simulation_evidence_rejected():
+    from api.schemas import AnalysisResultPayload
+
+    report = semantic_regression_report()
+    report["simulated_scenarios"] = [
+        semantic_regression_scenario(
+            semantic_regression_metric(
+                status="estimated",
+                evidence_refs=["ev-01"],
+            )
+        )
+    ]
+
+    AnalysisResultPayload(**report)
+
+    report["simulated_scenarios"][0]["outputs"][0][
+        "provenance"
+    ]["evidence_refs"] = ["nonexistent-evidence"]
+
+    with pytest.raises(
+        ValidationError,
+        match="Evidence references must resolve",
+    ):
+        AnalysisResultPayload(**report)
+
+
+@pytest.mark.parametrize(
+    "status",
+    ["not_run", "failed"],
+    ids=["AV-05", "failed-scenario"],
+)
+def test_incomplete_simulation_numeric_output_rejected(status):
+    from api.schemas import SimulationScenarioResult
+
+    scenario = semantic_regression_scenario(
+        semantic_regression_metric(status="estimated")
+    )
+    SimulationScenarioResult(**scenario)
+
+    scenario["status"] = status
+
+    with pytest.raises(
+        ValidationError,
+        match="Non-completed simulations",
+    ):
+        SimulationScenarioResult(**scenario)
+
+
+@pytest.mark.parametrize(
+    "status",
+    ["completed", "not_run", "failed"],
+)
+def test_unavailable_simulation_output_accepted(status):
+    from api.schemas import SimulationScenarioResult
+
+    scenario = semantic_regression_scenario(
+        semantic_regression_metric(
+            status="unavailable",
+            value=None,
+        ),
+        status=status,
+    )
+
+    result = SimulationScenarioResult(**scenario)
+    assert result.outputs[0].value is None
+
+
+@pytest.mark.parametrize("status", ["not_run", "failed"])
+def test_empty_incomplete_simulation_accepted(status):
+    from api.schemas import SimulationScenarioResult
+
+    result = SimulationScenarioResult(
+        **semantic_regression_scenario(status=status)
+    )
+
+    assert result.outputs == []
+
+
+def test_simulation_zero_estimate_accepted():
+    from api.schemas import SimulationScenarioResult
+
+    result = SimulationScenarioResult(
+        **semantic_regression_scenario(
+            semantic_regression_metric(
+                status="estimated",
+                value=0.0,
+            )
+        )
+    )
+
+    assert result.outputs[0].value == 0.0
+
+
+def test_simulation_detector_category_rejected():
+    from api.schemas import SimulationScenarioResult
+
+    metric = semantic_regression_metric(status="estimated")
+    scenario = semantic_regression_scenario(metric)
+
+    SimulationScenarioResult(**scenario)
+
+    metric["provenance"]["evidence_category"] = (
+        "L1_delay_hotspot"
+    )
+
+    with pytest.raises(
+        ValidationError,
+        match="Simulation outputs cannot claim",
+    ):
+        SimulationScenarioResult(**scenario)

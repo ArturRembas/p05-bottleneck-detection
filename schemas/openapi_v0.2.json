@@ -2213,7 +2213,8 @@
               "$ref": "#/components/schemas/ProcessKPI"
             },
             "type": "array",
-            "title": "Outputs"
+            "title": "Outputs",
+            "description": "Numeric simulation outputs must be estimated. Non-completed scenarios cannot expose numeric outputs."
           },
           "limitations": {
             "items": {
