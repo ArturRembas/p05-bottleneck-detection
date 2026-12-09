@@ -1,4 +1,6 @@
-# Draft test dependencies only — create dev.lock after validation.
+# Direct test dependency intent. Install dev.lock, which includes the runtime lock.
 pytest
 pytest-cov
 httpx
+# Direct contract validation dependency; already present in both verified locks.
+jsonschema
