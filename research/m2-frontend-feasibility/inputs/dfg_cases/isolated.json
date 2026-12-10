@@ -1,0 +1,79 @@
+{
+  "provenance": {
+    "quality_provenance": {
+      "quality_report_ref": "synthetic-acceptance-quality",
+      "canonical_schema_version": "0.1.0",
+      "input_sha256": "dcd6c11261c9c39821f74398c7ae053da8855ba187c6b3009bfd9c4f789c2028",
+      "source_format": "csv",
+      "case_notion": "production order",
+      "mapping_id": "mapping-example-001",
+      "mapping_version": 1,
+      "timestamp_semantics": "completion"
+    },
+    "capability_report_ref": "synthetic-dfg-capability-report",
+    "canonical_log_fingerprint_version": "p05:canonical-log:v1",
+    "canonical_log_sha256": "0e331ed615b031a69bfc028ed496c29fdc95f58340c7f4075f4f8d767b7329b1",
+    "mapping_fingerprint_version": "p05:mapping-revision:v1",
+    "mapping_revision_fingerprint": "5a4e5cc6dc3b3646d995c4d634975154db35a22445b3c107d0e3ccbc29244a98",
+    "view": "canonical_event",
+    "algorithm_id": "frequency-dfg",
+    "algorithm_version": "0.1.0"
+  },
+  "support": {
+    "coverage": {
+      "unit": "adjacent_pair",
+      "eligible_count": 0,
+      "denominator": 0
+    },
+    "distinct_case_count": 0,
+    "evidence_status": "unavailable",
+    "limitations": [
+      "No eligible observations exist in the declared view."
+    ]
+  },
+  "event_count": 3,
+  "case_count": 3,
+  "activities": [
+    {
+      "activity": "A",
+      "count": 1
+    },
+    {
+      "activity": "B",
+      "count": 1
+    },
+    {
+      "activity": "C",
+      "count": 1
+    }
+  ],
+  "transitions": [],
+  "start_activities": [
+    {
+      "activity": "A",
+      "count": 1
+    },
+    {
+      "activity": "B",
+      "count": 1
+    },
+    {
+      "activity": "C",
+      "count": 1
+    }
+  ],
+  "end_activities": [
+    {
+      "activity": "A",
+      "count": 1
+    },
+    {
+      "activity": "B",
+      "count": 1
+    },
+    {
+      "activity": "C",
+      "count": 1
+    }
+  ]
+}

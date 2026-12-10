@@ -1,0 +1,72 @@
+{
+  "provenance": {
+    "quality_provenance": {
+      "quality_report_ref": "synthetic-acceptance-quality",
+      "canonical_schema_version": "0.1.0",
+      "input_sha256": "fa42ad10eb685e4460f74b51405a729546425c0a516f3aeaa2639ba07ea57659",
+      "source_format": "csv",
+      "case_notion": "production order",
+      "mapping_id": "mapping-example-001",
+      "mapping_version": 1,
+      "timestamp_semantics": "completion"
+    },
+    "capability_report_ref": "synthetic-dfg-capability-report",
+    "canonical_log_fingerprint_version": "p05:canonical-log:v1",
+    "canonical_log_sha256": "5e93b87e7091c86d8acd16cff0a6677e969f19501348c203cb100141d09f3448",
+    "mapping_fingerprint_version": "p05:mapping-revision:v1",
+    "mapping_revision_fingerprint": "f7be23e22efd7fdb44552111f0dc0aff94080c2e8ee5d3d5b15202907769efc3",
+    "view": "canonical_event",
+    "algorithm_id": "frequency-dfg",
+    "algorithm_version": "0.1.0"
+  },
+  "support": {
+    "coverage": {
+      "unit": "adjacent_pair",
+      "eligible_count": 2,
+      "denominator": 2
+    },
+    "distinct_case_count": 1,
+    "evidence_status": "available",
+    "limitations": []
+  },
+  "event_count": 3,
+  "case_count": 1,
+  "activities": [
+    {
+      "activity": "A",
+      "count": 1
+    },
+    {
+      "activity": "B",
+      "count": 1
+    },
+    {
+      "activity": "C",
+      "count": 1
+    }
+  ],
+  "transitions": [
+    {
+      "source_activity": "A",
+      "target_activity": "B",
+      "count": 1
+    },
+    {
+      "source_activity": "B",
+      "target_activity": "C",
+      "count": 1
+    }
+  ],
+  "start_activities": [
+    {
+      "activity": "A",
+      "count": 1
+    }
+  ],
+  "end_activities": [
+    {
+      "activity": "C",
+      "count": 1
+    }
+  ]
+}

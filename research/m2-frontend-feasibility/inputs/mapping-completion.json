@@ -1,0 +1,39 @@
+{
+  "schema_version": "0.1.0",
+  "mapping_id": "mapping-4e4a5690-7d5e-42e5-afeb-51e29ce9b6fc",
+  "input_sha256": "35fc05fe16040cbb51b3047f56f9967df43e5a57f716ddbfb67b515ff6fb659f",
+  "source_format": "csv",
+  "case_notion": "production order",
+  "field_mapping": {
+    "case_id": {
+      "scope": "csv_column",
+      "name": "case_id"
+    },
+    "activity": {
+      "scope": "csv_column",
+      "name": "activity"
+    },
+    "timestamp": {
+      "scope": "csv_column",
+      "name": "timestamp"
+    }
+  },
+  "timestamp_semantics": "completion",
+  "source_timezone": null,
+  "transformations": {
+    "csv": {
+      "encoding": "utf-8",
+      "delimiter": ",",
+      "quotechar": "\"",
+      "header": true
+    },
+    "timestamp_format": "iso8601",
+    "identifier_policy": "preserve_string",
+    "null_policy": "empty_or_blank",
+    "ordering": "timestamp_then_source_event_index"
+  },
+  "approval": {
+    "status": "proposed"
+  },
+  "mapping_version": 5
+}
