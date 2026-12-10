@@ -1,0 +1,5 @@
+PASS: linear | transitions={('A', 'B'): 1, ('B', 'C'): 1}
+PASS: self_loop | transitions={('A', 'A'): 1, ('A', 'B'): 1}
+PASS: isolated | transitions={}
+PASS: branching | transitions={('A', 'B'): 1, ('A', 'C'): 1}
+4/4 DFG reference cases verified.

@@ -1,0 +1,5 @@
+...........................                                              [100%]
+27 passed in 3.58s
+DFG exported: /workspace/inputs/reference_dfg.json
+Top-level fields: ['provenance', 'support', 'event_count', 'case_count', 'activities', 'transitions', 'start_activities', 'end_activities']
+Result type: FrequencyDFG
