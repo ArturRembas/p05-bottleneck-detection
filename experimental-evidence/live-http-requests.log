@@ -1,0 +1,7 @@
+POST /api/v1/datasets/upload 200
+POST /experimental/v1/datasets/{dataset_id}/mapping/documents 200
+POST /experimental/v1/datasets/{dataset_id}/mapping/confirm 200
+POST /experimental/v1/datasets/{dataset_id}/ingestion-authorizations 200
+POST /experimental/v1/analyses 200
+GET /experimental/v1/analyses/{analysis_id}/bottlenecks 200
+GET /experimental/v1/analyses/{analysis_id}/dfg 200
