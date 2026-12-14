@@ -1,0 +1,23 @@
+============================= test session starts ==============================
+platform linux -- Python 3.14.4, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python
+rootdir: /workspace
+plugins: cov-7.1.0, anyio-4.16.0
+collecting ... collected 6 items
+
+tests/test_experimental_workflow.py::test_manufacturing_http_workflow PASS: HTTP upload -> review -> confirmation -> grant -> real analysis -> results
+PASS: 60 events, 12 orders, 4 expected transitions; L1=1200s; L2=165s; L3 not assessed
+PASSED
+tests/test_experimental_workflow.py::test_wrong_review_fingerprint PASSED
+tests/test_experimental_workflow.py::test_missing_or_forged_grant PASSED
+tests/test_experimental_workflow.py::test_explicit_decisions_required PASSED
+tests/test_experimental_workflow.py::test_changed_queue_observations_change_detection PASS: changed source queue observations produce different live detection
+PASSED
+tests/test_experimental_workflow.py::test_no_service_by_default PASSED
+
+=============================== warnings summary ===============================
+../usr/local/lib/python3.14/site-packages/fastapi/testclient.py:1
+  /usr/local/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+========================= 6 passed, 1 warning in 2.65s =========================
