@@ -4,7 +4,7 @@
 
 The infrastructure is integrated on `master` through PR [#9](https://github.com/ArturRembas/p05-bottleneck-detection/pull/9). Its recorded validation covers Ubuntu, Fedora/Podman and Windows/WSL2; this is infrastructure and research evidence, not application acceptance.
 
-The `master` branch currently has package scaffolds but no FastAPI application or Streamlit script to start. The `app` Compose profile is deliberately **not runnable as an application** yet. The application Dockerfiles build scaffold images, NOT a finished P05 product. Backend/frontend lock files and application entrypoints are explicit integration gates.
+The FastAPI M1 contract baseline was merged in PR #10. The backend runtime and development dependency locks are validated candidates for Linux amd64, pending group review. The Dockerfile builds dependency environments; it intentionally does not copy application sources or set an application entrypoint. The `app` Compose profile is deliberately **not runnable as an integrated application** yet. Frontend locking, application entrypoints and service wiring remain separate integration gates.
 
 The `research` service is **one-shot tooling only**, not a third application container and not a production dependency. PR #8 has been merged into `master`. The historical research baseline is available under `research/pm4py-exploration/`.
 
@@ -23,6 +23,22 @@ mkdir -p .local/private-data .local/results .local/research-runs
 docker compose --profile app config --quiet
 docker compose --profile app build
 ```
+
+## Backend dependency environment (Linux amd64)
+
+Build the runtime and development targets from the repository root:
+
+```sh
+docker build --platform linux/amd64 --no-cache --target runtime -t p05-backend:review-runtime -f docker/backend.Dockerfile .
+docker build --platform linux/amd64 --no-cache --target dev -t p05-backend:review-dev -f docker/backend.Dockerfile .
+docker run --rm --network none --entrypoint python p05-backend:review-runtime -m pip check
+docker run --rm --network none --entrypoint dot p05-backend:review-runtime -V
+docker run --rm --network none --entrypoint python -v "$PWD:/workspace:ro" -w /workspace p05-backend:review-dev -m pytest tests/test_api_contracts.py -q -p no:cacheprovider
+```
+
+The API contract suite is the acceptance target for the environment-only PR. The cumulative Core + API suite is an additional gate after the Core candidate is introduced. Use the same image for the tests and retain build logs, image IDs, `pip freeze --all` and `dpkg-query -W` inventories. Compare system inventories between runtime and dev; do not silently reuse a historical cached APT layer.
+
+The Python base is digest-pinned and the locks include wheel hashes for Linux amd64. APT repositories remain mutable. On 10 December 2026 both fresh builds passed; the only historical Debian manifest change was `libde265-0` from `1.0.15-1+deb13u2` to `1.1.3-0+deb13u1` (Debian DSA-6685-1: https://security-tracker.debian.org/tracker/DSA-6685-1). The combined experimental tree passed 2,868 conformance tests with one diagnostic deselected. This does not claim bitwise image reproducibility, cross-platform validation, integrated API operation or production security. PM4Py licensing and the Starlette TestClient HTTPX deprecation remain review topics.
 
 ## Historical research (PR #8 merged)
 
@@ -44,7 +60,7 @@ Important: `research-lock.txt` records exact historical version pins, **not a fu
 
 ## When the application is implemented
 
-Add tested application entrypoints, hash-locked backend/frontend/development dependencies, actual `CMD` or Compose commands, and health checks in a separate PR. Then:
+Add tested application entrypoints, hash-locked frontend dependencies, actual `CMD` or Compose commands, and health checks in a separate PR. Then:
 
 ```sh
 docker compose --profile app -f compose.yaml -f compose.dev.yaml up --build
@@ -59,10 +75,10 @@ docker compose --profile app -f compose.yaml -f compose.dev.yaml run --rm backen
 
 ## Version strategy
 
-- Keep Python version explicit for each image; initial compatibility candidate `3.14.4` because it matches the historic archive, **pending verification** with FastAPI/Streamlit/LangGraph/SimPy.
+- Keep Python version explicit for each image; `3.14.4` is verified for the backend candidate on Linux amd64. Frontend and AI dependency combinations require separate validation.
 - Preserve EXP-01–10 versions: Python 3.14.4, PM4Py 2.7.23.11, Pandas 2.3.3.
 - Treat Ubuntu PM4Py 2.7.23.12 / Pandas 3.1.1 as a **separate comparison matrix**, not an implicit upgrade.
-- `requirements/*.in` are dependency intent, not locks. Generate resolved, hash-bearing locks per image/platform after testing; review and commit them. Fix the base image by digest after verification. Record `pip freeze`, architecture and build digest for each actual run.
+- `requirements/*.in` are dependency intent, not locks. The backend candidate includes resolved, hash-bearing locks and a digest-pinned base; validate new platforms separately and record `pip freeze`, architecture and image ID for each run.
 - Use separate historical research environment even if runtime chooses different versions later. Do not pull the historical results into tests automatically.
 
 ## IDE independence
