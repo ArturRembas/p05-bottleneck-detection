@@ -92,3 +92,40 @@ def test_wrong_explanation_structure_rejected(client,analysis,monkeypatch):
     monkeypatch.setattr(gateway,'generate',lambda *args, **kwargs:({'explanation':'wrong schema'},'mock-model'))
     r=client.post(url(analysis),json=body(analysis))
     assert r.status_code==502 and r.json()['code']=='AI_INVALID_OUTPUT'
+
+
+
+def test_custom_question_uses_revision_bound_evidence(client,analysis,monkeypatch):
+    question='Why is Welding a queue candidate?'
+    def fake(prompt,context,*,response_schema):
+        assert question not in prompt
+        assert context['question']==question
+        assert 'untrusted data' in prompt
+        assert set(context)=={'question','facts'}
+        assert all('evidence_ids' not in f for f in context['facts'])
+        a=next(f for f in context['facts'] if f.get('target')=='Welding' and f['level']=='L2')
+        assert a['mean_seconds']==165
+        return {'statements':[{'text':'Welding has positive observed queue waiting evidence.','fact_ids':[a['id']]}]},'mock-model'
+    monkeypatch.setattr(gateway,'generate',fake)
+    r=ok(client.post(url(analysis),json=body(analysis)|{'question':'custom','question_text':question}))
+    assert r['result_revision']==analysis['result_revision']
+    assert r['status']=='ai_interpretation'
+    assert r['model']=='mock-model'
+    assert any(f['id'] in r['statements'][0]['fact_ids'] and f['evidence_ids'] for f in r['facts'])
+
+
+@pytest.mark.parametrize('changes',[
+    {'question':'custom'},
+    {'question':'custom','question_text':'   '},
+    {'question':'custom','question_text':'x'*301},
+    {'question':'custom','question_text':'line one\nline two'},
+    {'question':'overview','question_text':'Unexpected custom text'},
+    {'question':'custom','question_text':'Explain Welding','allow_external_provider':False},
+    {'question':'custom','question_text':'Explain Welding','execute':True},
+])
+def test_invalid_custom_questions_never_invoke_provider(client,monkeypatch,changes):
+    def fail(*args,**kwargs): pytest.fail('Invalid request must not invoke provider')
+    monkeypatch.setattr(gateway,'generate',fail)
+    request={'result_revision':'unused-revision','question':'comparison','allow_external_provider':True}|changes
+    r=client.post('/experimental/v1/ai/analyses/unused-analysis/explanation',json=request)
+    assert r.status_code==422

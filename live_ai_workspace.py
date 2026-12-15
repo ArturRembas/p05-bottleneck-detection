@@ -297,19 +297,24 @@ with quality:
 with assistant:
     st.subheader('Analysis assistant')
     st.caption('AI-generated interpretation · deterministic results are unchanged')
-    questions={'overview':'Summarize the main findings','comparison':'Compare delay and queue evidence','capacity':'What evidence is missing for capacity assessment?'}
-    question=st.selectbox('Analysis question',list(questions),format_func=questions.get)
-    consent=st.checkbox('Allow Gemini to process aggregate evidence from this verified synthetic analysis.',key='ai-consent-'+s['analysis_id'])
-    if st.button('Generate explanation',type='primary',disabled=not consent):
+    questions={'overview':'Summarize the main findings','comparison':'Compare delay and queue evidence','capacity':'What evidence is missing for capacity assessment?','custom':'Ask a question'}
+    question=st.selectbox('Analysis question',list(questions),format_func=questions.get,key='question-mode-'+s['analysis_id'])
+    question_text=None
+    if question=='custom':
+        question_text=st.text_input('Your question',max_chars=300,placeholder='Why is Welding a queue candidate?',key='question-text-'+s['analysis_id'],help='Ask about this synthetic analysis only. Do not enter personal, confidential or operational data. Your question is sent to Gemini.').strip()
+    consent=st.checkbox('Allow Gemini to process this question and aggregate evidence from the verified synthetic analysis.',key='ai-consent-v2-'+s['analysis_id'])
+    if st.button('Generate explanation',type='primary',disabled=not consent or (question=='custom' and not question_text)):
         reset('ai_answer')
-        result=action('POST',PREFIX+'/ai/analyses/'+s['analysis_id']+'/explanation',json={'result_revision':s['result_revision'],'question':question,'allow_external_provider':True})
+        payload={'result_revision':s['result_revision'],'question':question,'allow_external_provider':True}
+        if question=='custom': payload['question_text']=question_text
+        result=action('POST',PREFIX+'/ai/analyses/'+s['analysis_id']+'/explanation',json=payload)
         if result is not None:
             if result['analysis_id']!=s['analysis_id'] or result['result_revision']!=s['result_revision']:
                 st.error('Explanation result revision mismatch.')
             else:
-                st.session_state.ai_answer=result|{'question':question}
+                st.session_state.ai_answer=result|{'question':question,'question_text':question_text}
     answer=st.session_state.get('ai_answer')
-    if answer and answer['analysis_id']==s['analysis_id'] and answer['result_revision']==s['result_revision'] and answer['question']==question:
+    if answer and answer['analysis_id']==s['analysis_id'] and answer['result_revision']==s['result_revision'] and answer['question']==question and answer.get('question_text')==question_text:
         st.caption('Model: '+answer['model']+' · '+answer['prompt_version'])
         referenced=set()
         for item in answer['statements']:

@@ -7,7 +7,7 @@ from urllib.request import Request, urlopen, HTTPRedirectHandler, build_opener
 from urllib.error import HTTPError, URLError
 
 MODEL = 'gemini-3.8-flash'
-PROMPT_VERSION = 'p05-demo-ai-0.1.1'
+PROMPT_VERSION = 'p05-demo-ai-0.1.2'
 logger = logging.getLogger('uvicorn.error')
 MAX_RESPONSE = 128 * 1024
 
