@@ -1,0 +1,29 @@
+test_frequency_limit_and_tie (test_dfg_presentation.DfgTests.test_frequency_limit_and_tie) ... ok
+test_frequent_excludes_even_dominant_self_loop (test_dfg_presentation.DfgTests.test_frequent_excludes_even_dominant_self_loop) ... ok
+test_full_export_uses_original_response (test_dfg_presentation.DfgTests.test_full_export_uses_original_response) ... ok
+test_full_keeps_isolated_nodes (test_dfg_presentation.DfgTests.test_full_keeps_isolated_nodes) ... ok
+test_hotspot_rare_edge_kept (test_dfg_presentation.DfgTests.test_hotspot_rare_edge_kept) ... ok
+test_invalid_mode_and_limit (test_dfg_presentation.DfgTests.test_invalid_mode_and_limit) ... ok
+test_isolated_and_empty (test_dfg_presentation.DfgTests.test_isolated_and_empty) ... ok
+test_neighbourhood_preserves_loop_and_in_out (test_dfg_presentation.DfgTests.test_neighbourhood_preserves_loop_and_in_out) ... ok
+test_no_mutation_or_invented_edges (test_dfg_presentation.DfgTests.test_no_mutation_or_invented_edges) ... ok
+test_only_self_loops_has_empty_cross_activity_view (test_dfg_presentation.DfgTests.test_only_self_loops_has_empty_cross_activity_view) ... ok
+test_self_loop_remains_available_as_hotspot (test_dfg_presentation.DfgTests.test_self_loop_remains_available_as_hotspot) ... ok
+test_self_loop_view_preserves_original_counts (test_dfg_presentation.DfgTests.test_self_loop_view_preserves_original_counts) ... ok
+test_case_notion_not_inferred (test_industrial_presentation.PresentationTests.test_case_notion_not_inferred) ... ok
+test_compiles (test_industrial_presentation.PresentationTests.test_compiles) ... ok
+test_duration_zero_and_null (test_industrial_presentation.PresentationTests.test_duration_zero_and_null) ... ok
+test_evidence_categories_distinct (test_industrial_presentation.PresentationTests.test_evidence_categories_distinct) ... ok
+test_existing_dashboard_fetches_unchanged (test_industrial_presentation.PresentationTests.test_existing_dashboard_fetches_unchanged) ... ok
+test_existing_http_calls_unchanged (test_industrial_presentation.PresentationTests.test_existing_http_calls_unchanged) ... ok
+test_history_bound_to_exact_revision (test_industrial_presentation.PresentationTests.test_history_bound_to_exact_revision) ... ok
+test_measurement_table_null_not_zero (test_industrial_presentation.PresentationTests.test_measurement_table_null_not_zero) ... ok
+test_no_mutation (test_industrial_presentation.PresentationTests.test_no_mutation) ... ok
+test_referenced_facts_only (test_industrial_presentation.PresentationTests.test_referenced_facts_only) ... ok
+test_timeline_empty_and_equal_start_ties (test_industrial_presentation.PresentationTests.test_timeline_empty_and_equal_start_ties) ... ok
+test_timeline_orders_actual_intervals_without_mutation (test_industrial_presentation.PresentationTests.test_timeline_orders_actual_intervals_without_mutation) ... ok
+
+----------------------------------------------------------------------
+Ran 24 tests in 0.095s
+
+OK

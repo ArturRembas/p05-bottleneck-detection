@@ -9,7 +9,7 @@ import pandas as pd
 import requests
 import streamlit as st
 import industrial_views as dashboard_views
-from industrial_presentation import duration, result_key, visible_history
+from industrial_presentation import duration, result_key, visible_history, select_dfg_view
 
 st.set_page_config(page_title='P05 | Process Analytics', layout='wide', initial_sidebar_state='expanded')
 # Static styling only: no user text or analytical data is interpolated into HTML.
@@ -22,6 +22,8 @@ st.markdown('''<style>
 BASE = 'http://127.0.0.1:8011'
 PREFIX = '/experimental/v1'
 TOKEN = os.environ.get('P05_DEMO_TOKEN', '')
+LEVY_SHA = 'ef2477450926aa650e83a038cc81578a048a31ee22dfb858b5eab2a7883a21e6'
+LEVY_FORMAT = '%Y/%m/%d %H:%M:%S.%f'
 
 class RequestFailed(Exception):
     pass
@@ -140,8 +142,11 @@ if 'summary' not in st.session_state:
                 ('start_timestamp','Service start'),('queue_entry','Queue entry'),('event_id','Event ID')]
         suggestion=st.session_state.get('ai_mapping')
         with st.expander('AI-assisted mapping',expanded=True):
-            st.caption('External model · column names only · verified synthetic source')
-            consent=st.checkbox('Allow Gemini to process this synthetic dataset profile.',key='map-consent-'+profile['dataset_id'])
+            if digest == LEVY_SHA:
+                st.caption('Verified Levy 2014 source · only original column names are sent; no records or identifiers from rows.')
+            else:
+                st.caption('External model · column names only · verified synthetic source')
+            consent=st.checkbox('Allow Gemini to process this dataset’s column names.',key='map-consent-'+profile['dataset_id'])
             if st.button('Suggest mapping',disabled=not consent):
                 proposal=action('POST',PREFIX+'/ai/datasets/'+profile['dataset_id']+'/mapping-suggestion',json={
                     'dataset':{'dataset_id':profile['dataset_id'],'input_sha256':digest},'allow_external_provider':True})
@@ -180,15 +185,22 @@ if 'summary' not in st.session_state:
             role = left.selectbox('Resource role',[None,'machine','operator','station','pool'],
                                 format_func=lambda x:x or 'Not declared')
             timezone = right.text_input('Source timezone (only for offset-free timestamps)','')
+            timestamp_format = left.selectbox('Timestamp format', ['iso8601', LEVY_FORMAT], index=1 if digest==LEVY_SHA else 0)
+            time_assumption_accepted = True
+            if digest == LEVY_SHA:
+                st.warning('Levy timestamps have no UTC offset. The source timezone is not established by the supplied documentation. Use a documented timezone or explicitly declare UTC as an exploratory fixed-offset assumption. Recorded intervals are not necessarily productive machine time.')
+                time_assumption_accepted = st.checkbox('I acknowledge the declared timezone and the limitations of recorded intervals.')
             submitted = st.form_submit_button('Review mapping')
         if submitted:
             fields = {k:v for k,v in selected.items() if v is not None}
             if not all(k in fields for k in ('case_id','activity','timestamp')) or not semantics or not notion.strip():
                 st.error('Complete the required fields and timestamp semantics.')
+            elif digest == LEVY_SHA and (not timezone.strip() or not time_assumption_accepted):
+                st.error('Declare and acknowledge the source timezone before review.')
             elif len(set(fields.values())) != len(fields):
                 st.error('Assign each selected column only once.')
             else:
-                transformations = {'timestamp_format':'iso8601','identifier_policy':'preserve_string',
+                transformations = {'timestamp_format':timestamp_format,'identifier_policy':'preserve_string',
                     'null_policy':'empty_or_blank','ordering':'timestamp_then_source_event_index',
                     'csv':{'encoding':'utf-8','delimiter':',','quotechar':'"','header':True}}
                 if role and 'resource_id' in fields: transformations['resource_role']=role
@@ -208,6 +220,7 @@ if 'summary' not in st.session_state:
                               for k,v in review['mapping']['field_mapping'].items()]),hide_index=True)
     st.caption('Case notion: '+review['mapping']['case_notion']+' · Timestamp semantics: '+review['mapping']['timestamp_semantics'])
     st.caption('Resource role: '+str(review['mapping']['transformations'].get('resource_role') or 'Not declared'))
+    st.caption('Timestamp format: '+review['mapping']['transformations']['timestamp_format']+' · Source timezone: '+str(review['mapping'].get('source_timezone') or 'Not declared'))
     with st.expander('Exact mapping revision and diagnostics'):
         st.code(review['revision_fingerprint']); st.json(review['mapping']); st.json(review['diagnostics'])
     issues=review['diagnostics']['issues']
@@ -238,6 +251,8 @@ if 'summary' not in st.session_state:
 s=st.session_state.summary
 st.title('Process intelligence')
 st.caption('Live analysis · '+file.name+' · '+s['execution_status'].replace('_',' '))
+if digest == LEVY_SHA:
+    st.caption('Levy 2014 · reported intervals · source timezone declaration: '+str(st.session_state.review['mapping'].get('source_timezone'))+' (not established by source documentation) · no explicit queue-entry timestamps')
 if s['revision']['input_sha256'] != digest or s['revision']['dataset_id'] != profile['dataset_id']:
     st.error('Analysis source identity mismatch.'); st.stop()
 if 'results' not in st.session_state:
@@ -284,11 +299,56 @@ if page == 'Process overview':
     st.subheader('Observed process flow')
     if dfg is None: st.warning('DFG not available: '+f['execution_status'])
     else:
+        complex_graph = len(dfg['activities']) > 15 or len(dfg['transitions']) > 25
+        modes = {'frequent':'Frequent transitions between activities', 'hotspots':'Rank-1 delay hotspots',
+                 'neighbourhood':'Activity neighbourhood', 'self_loops':'Repeated activity (self-loops)',
+                 'full':'Full DFG'}
+        mode = st.selectbox('Graph view', list(modes), index=0 if complex_graph else list(modes).index("full"),
+                            format_func=modes.get, key='dfg-mode-'+s['analysis_id'])
+        hot_edges = {identity(t['target']) for t in ranked['l1'] if t['rank']==1}
+        activity = None
+        if mode == 'neighbourhood':
+            names = [a['activity'] for a in sorted(dfg['activities'], key=lambda a: (-a['count'],a['activity']))]
+            if names:
+                activity = st.selectbox('Focus activity', names, key='dfg-focus-'+s['analysis_id'])
+        limit = 12
+        if mode != 'full':
+            limit = st.select_slider('Maximum visible transitions', options=[5,8,12,16,20,30,40], value=12,
+                                     key='dfg-limit-'+s['analysis_id'])
+        visible = select_dfg_view(dfg, mode, limit, hot_edges, activity)
+        if mode == 'frequent':
+            st.caption('Self-loops are excluded from this view only. Inspect them in Repeated activity (self-loops).')
+        elif mode == 'self_loops':
+            st.caption('Consecutive observations of the same activity. These do not establish rework.')
+        total_edges = len(dfg['transitions'])
+        visible_edges = len(visible['transitions'])
+        shown_count = sum(e['count'] for e in visible['transitions'])
+        total_count = sum(e['count'] for e in dfg['transitions'])
+        st.caption(f'Displaying {len(visible["activities"])} / {len(dfg["activities"])} activities and '
+                   f'{visible_edges} / {total_edges} distinct transitions · '
+                   f'{shown_count:,} / {total_count:,} observed transition occurrences.')
+        if mode != 'full':
+            st.caption('Visual filter only. Original counts and ranks are preserved; hidden edges are not replaced with shortcuts. '
+                       'The displayed subgraph may be disconnected and is not a complete process variant.')
+            shown_hot = sum((e['source_activity'],e['target_activity']) in hot_edges for e in visible['transitions'])
+            if hot_edges:
+                st.caption(f'Rank-1 L1 targets shown: {shown_hot} / {len(hot_edges)}. Use Rank-1 delay hotspots to inspect them.')
+        elif complex_graph:
+            st.warning('The complete DFG is dense. Use a filtered view for exploration.')
         with st.container(border=True):
-            st.graphviz_chart(graph_dot(dfg,ranked['l1'],ranked['l2']))
-            st.caption('Edges: observed frequency · Red: rank 1 L1 · Amber: rank 1 L2 (within each comparable group)')
-        with st.expander('Transition frequencies'):
+            if visible['activities']:
+                dot = graph_dot(visible,ranked['l1'],ranked['l2'])
+                if mode == 'self_loops':
+                    st.dataframe(pd.DataFrame([{'Activity':e['source_activity'], 'Observed consecutive repetitions':e['count']} for e in visible['transitions']]),hide_index=True)
+                else:
+                    st.graphviz_chart(dot)
+                st.caption('Edges: original observed frequency · Red: rank 1 L1 · Amber: rank 1 L2 (within each comparable group)')
+                st.download_button('Export displayed graph (DOT)',dot,'observed-flow.dot','text/vnd.graphviz')
+            else:
+                st.info('No matching activities or transitions in this view.')
+        with st.expander('All transition frequencies (unfiltered)'):
             st.dataframe(pd.DataFrame(dfg['transitions'],columns=['source_activity','target_activity','count']).rename(columns={'source_activity':'From','target_activity':'To','count':'Frequency'}),hide_index=True)
+        st.download_button('Export complete DFG',json.dumps(f,indent=2),'dfg.json','application/json')
     st.info('Observed delays and queue evidence indicate candidates, not proven production capacity constraints.')
 elif page == 'Performance':
     dashboard_views.performance(action,s)
@@ -345,6 +405,9 @@ elif page == 'Data quality & audit':
 
 elif page == 'AI assistant':
     st.header('Analysis assistant')
+    if digest == LEVY_SHA:
+        st.info('For Levy 2014, AI-assisted column mapping is enabled. External AI explanations are not enabled for this dataset. Consult the deterministic analysis, performance and audit views.')
+        st.stop()
     st.caption('AI-generated interpretation · deterministic results are unchanged')
     st.caption('Questions are independent. Previous messages are displayed locally, not sent as conversational context.')
     questions={'overview':'Summarize the main findings','comparison':'Compare delay and queue evidence','capacity':'What evidence is missing for capacity assessment?','custom':'Ask a question'}

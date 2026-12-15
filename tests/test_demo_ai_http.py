@@ -190,3 +190,74 @@ def test_performance_missing_statistics_stays_null(client,analysis,monkeypatch):
         return {'statements':[{'text':'Processing duration is unavailable for this activity.','fact_ids':[row['id']]}]},'mock-model'
     monkeypatch.setattr(gateway,'generate',fake)
     assert client.post(url(analysis),json=body(analysis)).status_code==200
+
+
+# Header-only controlled experiment: same observations, non-canonical schema.
+ALIASES = {'case_id': 'production_order', 'activity': 'operation_name', 'timestamp': 'finished_at', 'activity_instance_id': 'operation_instance', 'resource_id': 'machine_code', 'start_timestamp': 'started_at', 'queue_entry': 'queued_at'}
+
+
+def alias_fixture():
+    import hashlib
+    from api.demo_ai_services import SYNTHETIC_SHA, SYNTHETIC_ALIAS_SHA
+    raw = (Path(os.environ['P05_DEMO_DATA'])/'event_log.csv').read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == SYNTHETIC_SHA
+    header, sep, rows = raw.partition(b'\n')
+    assert header.decode().split(',') == list(ALIASES)
+    variant = ','.join(ALIASES.values()).encode()+sep+rows
+    assert hashlib.sha256(variant).hexdigest() == SYNTHETIC_ALIAS_SHA
+    assert variant.partition(b'\n')[2] == rows
+    return variant
+
+
+def test_alias_mapping_suggestion(client, monkeypatch):
+    p = upload(client, alias_fixture())
+    expected = {k: ALIASES.get(k) for k in FIELDS}
+    def fake(prompt, context):
+        assert set(context) == {'columns', 'canonical_fields'}
+        assert set(context['columns']) == set(ALIASES.values())
+        assert not set(context['columns']) & set(FIELDS)
+        return {'fields': expected}, 'mock-model'
+    monkeypatch.setattr(gateway, 'generate', fake)
+    r = ok(client.post(mapping_url(p), json=mapping_body(p)))
+    assert r['fields'] == expected and r['status'] == 'suggestion_only'
+    assert 'approval_ref' not in r and 'mapping_id' not in r
+
+
+def test_alias_mutated_source_denied(client, monkeypatch):
+    monkeypatch.setattr(gateway, 'generate', lambda *a, **k: pytest.fail('Unapproved source must not reach provider'))
+    raw = alias_fixture()
+    for changed in (raw.replace(b'Welding', b'Joining'), raw.replace(b'operation_name', b'operation_label', 1)):
+        p = upload(client, changed)
+        r = client.post(mapping_url(p), json=mapping_body(p))
+        assert r.status_code == 403 and r.json()['code'] == 'AI_SOURCE_NOT_ALLOWED'
+
+
+def test_alias_real_analysis_and_explanation(client, monkeypatch):
+    import json
+    from uuid import uuid4
+    p = upload(client, alias_fixture())
+    mapping = json.loads((Path(os.environ['P05_DEMO_DATA'])/'mapping.csv.json').read_text())
+    mapping.update(input_sha256=p['input_sha256'], mapping_id='mapping-'+uuid4().hex, approval={'status':'proposed'})
+    for key, spec in mapping['field_mapping'].items():
+        spec['name'] = ALIASES[key]
+    base = '/experimental/v1/datasets/'+p['dataset_id']
+    d = ok(client.post(base+'/mapping/documents', json={'dataset':mapping_body(p)['dataset'], 'mapping':mapping}))
+    s = execute(client, grant(client, base, approve(client, base, d)))
+    assert (s['case_count'], s['event_count'], s['execution_status']) == (12,60,'completed')
+    root = '/experimental/v1/analyses/'+s['analysis_id']
+    q = {'result_revision':s['result_revision']}
+    graph = ok(client.get(root+'/dfg', params=q))['dfg']
+    assert {(e['source_activity'],e['target_activity'],e['count']) for e in graph['transitions']} == {('Cutting','Welding',12),('Welding','Inspection',12),('Inspection','Assembly',12),('Assembly','Packaging',12)}
+    def fake(prompt, context, *, response_schema):
+        facts = context['facts']
+        p = next(f for f in facts if f.get('metric')=='processing_duration' and f.get('target')=='Inspection')
+        q = next(f for f in facts if f.get('metric')=='queue_waiting_time' and f.get('target')=='Welding')
+        assert p['mean_seconds']==1200 and q['mean_seconds']==165 and q['positive_count']==11
+        l1 = next(f for f in facts if f.get('level')=='L1' and f.get('target')=='Welding → Inspection')
+        l2 = next(f for f in facts if f.get('level')=='L2' and f.get('target')=='Welding')
+        assert l1['mean_seconds']==1200 and l2['mean_seconds']==165
+        assert all('evidence_ids' not in f for f in facts)
+        return {'statements':[{'text':'Inspection has longer observed processing duration, while Welding has positive queue waiting evidence.','fact_ids':[p['id'],q['id']]}]}, 'mock-model'
+    monkeypatch.setattr(gateway, 'generate', fake)
+    r = ok(client.post(url(s), json=body(s)))
+    assert r['result_revision']==s['result_revision'] and r['status']=='ai_interpretation'
