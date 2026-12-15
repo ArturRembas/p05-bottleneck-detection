@@ -244,11 +244,17 @@ def dfg(analysis_id: str, result_revision: str, access: Access):
         dfg=r.dfg, evidence=evidence_view(r.evidence))
 
 # Separate application: existing M1 app and static OpenAPI stay unchanged.
-app = FastAPI(title='P05 — Experimental deterministic workflow', version='0.1.0-demo')
-app.add_exception_handler(APIError, api_error_handler)
-app.add_exception_handler(RequestValidationError, request_validation_handler)
-app.add_exception_handler(HTTPException, http_error_handler)
-app.add_exception_handler(Exception, unexpected_error_handler)
-app.add_api_route('/api/v1/datasets/upload', upload_dataset, methods=['POST'], response_model=DatasetProfile,
-    responses={s:{'model':ErrorResponse} for s in (401,403,413,415,422,500,501)})
-app.include_router(router)
+def create_experimental_app(*, lifespan=None) -> FastAPI:
+    """Create an independent workflow application; never mutate another server."""
+    app = FastAPI(title='P05 — Experimental deterministic workflow', version='0.1.0-demo', lifespan=lifespan)
+    app.add_exception_handler(APIError, api_error_handler)
+    app.add_exception_handler(RequestValidationError, request_validation_handler)
+    app.add_exception_handler(HTTPException, http_error_handler)
+    app.add_exception_handler(Exception, unexpected_error_handler)
+    app.add_api_route('/api/v1/datasets/upload', upload_dataset, methods=['POST'], response_model=DatasetProfile,
+        responses={s:{'model':ErrorResponse} for s in (401,403,413,415,422,500,501)})
+    app.include_router(router)
+    return app
+
+
+app = create_experimental_app()

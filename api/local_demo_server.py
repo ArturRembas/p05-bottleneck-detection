@@ -5,9 +5,9 @@ import os
 import secrets
 from uuid import uuid4
 
-from fastapi import Header
+from fastapi import FastAPI, Header
 from api.main import APIError
-from api.experimental_workflow import app
+from api.experimental_workflow import create_experimental_app
 from api.dependencies import get_analysis_service, get_trusted_context
 from application.application_service import create_demo_runtime
 from application.application_service_protocol import ActorContext
@@ -45,8 +45,15 @@ async def lifespan(app):
         app.dependency_overrides.pop(get_analysis_service, None)
         app.dependency_overrides.pop(get_trusted_context, None)
 
-app.router.lifespan_context = lifespan
-
-@app.get('/health')
 def health():
     return {'status': 'ok', 'component': 'p05-local-integration', 'mode': 'single-user-demo'}
+
+
+def create_demo_app() -> FastAPI:
+    """Create a fresh local demo with its own authenticated runtime."""
+    application = create_experimental_app(lifespan=lifespan)
+    application.add_api_route('/health', health, methods=['GET'])
+    return application
+
+
+app = create_demo_app()
