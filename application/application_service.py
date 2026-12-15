@@ -23,6 +23,8 @@ from application.authorization import (
     InMemoryAccessPolicy, InMemoryIdentityProvider, Session,
 )
 from application.dataset_service import DatasetService, DEFAULT_MAX_PROFILE_ATTRIBUTES
+from application.dashboard_query_protocol import (ActivityPerformanceView, DashboardAnalysisService,
+    CaseListView, CaseDetailView, PageWindow)
 from application.domain_validation import MAX_SOURCE_BYTES, require_same_dataset
 from application.mapping_service import MappingService
 from application.repository import ArtifactRepository, InMemoryArtifactRepository
@@ -116,6 +118,20 @@ class ApplicationService:
     def get_evidence(self, analysis: AnalysisRef, evidence_id: str, *, context: ActorContext) -> EvidenceDescriptor:
         return self._queries.get_evidence(analysis, evidence_id, context=context)
 
+    def get_activity_performance(self, analysis: AnalysisRef, *, context: ActorContext) -> ActivityPerformanceView:
+        return self._queries.get_activity_performance(analysis, context=context)
+
+
+    def list_cases(self, analysis: AnalysisRef, *, context: ActorContext,
+                   page: PageWindow = PageWindow()) -> CaseListView:
+        return self._queries.list_cases(analysis, context=context, page=page)
+
+    def get_case_detail(self, analysis: AnalysisRef, case_id: str, *,
+                        context: ActorContext, event_page: PageWindow = PageWindow(),
+                        interval_page: PageWindow = PageWindow()) -> CaseDetailView:
+        return self._queries.get_case_detail(analysis, case_id, context=context,
+            event_page=event_page, interval_page=interval_page)
+
 
 class ConfiguredRegistration:
     """Narrow server-side adapter for G-01; no administrative privileges.
@@ -173,7 +189,7 @@ class RuntimeAdministration:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class DemoRuntime:
-    service: AnalysisService
+    service: DashboardAnalysisService
     configured_registration: ConfiguredRegistration
     administration: RuntimeAdministration
 

@@ -59,7 +59,7 @@ def test_signature(method):
 
 def test_exact_public_surface():
     assert len(METHODS) == 14
-    assert {n for n, v in vars(ApplicationService).items() if not n.startswith('_') and callable(v)} == set(METHODS)
+    assert {n for n, v in vars(ApplicationService).items() if not n.startswith('_') and callable(v)} == set(METHODS) | {"get_activity_performance", "list_cases", "get_case_detail"}
 
 
 @pytest.mark.parametrize('source,fmt,counts', [(SOURCE, SourceFormat.CSV, (2,1)), (XES, SourceFormat.XES, (1,1))])

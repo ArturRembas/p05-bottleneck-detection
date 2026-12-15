@@ -55,7 +55,7 @@ def prepare(runtime, ctx, p, m=None):
 def test_runtime_port_and_capability_separation():
     r, _ = setup(owner_provisioning=True)
     methods = {n for n, v in vars(AnalysisService).items() if not n.startswith('_') and callable(v)}
-    assert {n for n, v in vars(type(r.service)).items() if not n.startswith('_') and callable(v)} == methods
+    assert {n for n, v in vars(type(r.service)).items() if not n.startswith('_') and callable(v)} == methods | {"get_activity_performance", "list_cases", "get_case_detail"}
     for n in methods:
         assert signature(getattr(ApplicationService, n)) == signature(getattr(AnalysisService, n))
     assert {n for n in dir(r.configured_registration) if not n.startswith('_')} == {'register_with_settings'}
