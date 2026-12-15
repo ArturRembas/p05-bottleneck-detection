@@ -19,7 +19,7 @@ MODEL = os.environ.get(
 if MODEL not in ALLOWED_MODELS:
     raise RuntimeError('Unsupported Gemini model configuration')
 
-PROMPT_VERSION = 'p05-demo-ai-0.1.2'
+PROMPT_VERSION = 'p05-demo-ai-0.1.3'
 logger = logging.getLogger('uvicorn.error')
 MAX_RESPONSE = 128 * 1024
 

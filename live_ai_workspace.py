@@ -326,7 +326,17 @@ with assistant:
             if fact['id'] not in referenced: continue
             with st.container(border=True):
                 st.text(fact['id']+' · '+fact.get('target',fact.get('level','Method')))
-                if 'target' in fact:
+                if fact.get('metric') in ('processing_duration','queue_waiting_time'):
+                    st.caption({'processing_duration':'Processing duration · service start to completion',
+                                'queue_waiting_time':'Queue waiting · queue entry to service start'}[fact['metric']])
+                    if 'target' in fact:
+                        st.write({'Mean (s)':fact['mean_seconds'], 'Observations':fact['observations'],
+                                  'Population':fact['population'], 'Positive observations':fact['positive_count'],
+                                  'Zero observations':fact['zero_count'], 'Evidence status':fact['evidence_status']})
+                    else:
+                        st.write({'Execution':fact['execution'],'Evidence status':fact['evidence_status']})
+                    if fact['limitations']: st.write(fact['limitations'])
+                elif 'target' in fact:
                     st.write({'Mean (s)':fact['mean_seconds'],'Rank':fact['rank'],'Group':fact['group'],'Observations':fact['observations'],'Population':fact['population'],'Positive observations':fact['positive_count'],'Status':fact['status'],'Evidence status':fact['evidence_status']})
                     if fact['limitations']: st.write(fact['limitations'])
                 else: st.text(fact.get('meaning',fact.get('execution','')))

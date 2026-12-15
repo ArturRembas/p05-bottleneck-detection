@@ -129,3 +129,64 @@ def test_invalid_custom_questions_never_invoke_provider(client,monkeypatch,chang
     request={'result_revision':'unused-revision','question':'comparison','allow_external_provider':True}|changes
     r=client.post('/experimental/v1/ai/analyses/unused-analysis/explanation',json=request)
     assert r.status_code==422
+
+
+
+def test_performance_context_real(client,analysis,monkeypatch):
+    def fake(prompt,context,*,response_schema):
+        facts=context['facts']
+        assert all('evidence_ids' not in f for f in facts)
+        assert all('case_id' not in f and 'resource_id' not in f for f in facts)
+        p=next(f for f in facts if f.get('metric')=='processing_duration' and f.get('target')=='Inspection')
+        q=next(f for f in facts if f.get('metric')=='queue_waiting_time' and f.get('target')=='Welding')
+        z=next(f for f in facts if f.get('metric')=='queue_waiting_time' and f.get('target')=='Inspection')
+        assert p['mean_seconds']==1200 and p['observations']==12
+        assert q['mean_seconds']==165 and q['positive_count']==11
+        assert z['mean_seconds']==0 and z['zero_count']==12
+        assert all('rank' not in f for f in (p,q,z))
+        return {'statements':[{'text':'Inspection has longer observed processing duration, while Welding has positive queue waiting evidence.','fact_ids':[p['id'],q['id']]}]},'mock-model'
+    monkeypatch.setattr(gateway,'generate',fake)
+    r=ok(client.post(url(analysis),json=body(analysis)))
+    referenced={f['id']:f for f in r['facts'] if f['id'] in r['statements'][0]['fact_ids']}
+    assert len(referenced)==2 and all(f['evidence_ids'] for f in referenced.values())
+
+
+def test_performance_wrong_scope_never_calls_provider(client,analysis,monkeypatch):
+    from dataclasses import replace
+    from application.application_service import ApplicationService
+    original=ApplicationService.get_activity_performance
+    def wrong(self, *args, **kwargs):
+        view=original(self,*args,**kwargs)
+        return replace(view,scope=replace(view.scope,result=replace(view.scope.result,result_revision='wrong')))
+    monkeypatch.setattr(ApplicationService,'get_activity_performance',wrong)
+    monkeypatch.setattr(gateway,'generate',lambda *a,**k:pytest.fail('Mismatched revision must not invoke provider'))
+    assert client.post(url(analysis),json=body(analysis)).status_code==409
+
+
+def test_performance_bad_mining_evidence_never_calls_provider(client,analysis,monkeypatch):
+    from dataclasses import replace
+    from application.application_service import ApplicationService
+    original=ApplicationService.get_activity_performance
+    def wrong(self,*args,**kwargs):
+        view=original(self,*args,**kwargs)
+        return replace(view,processing=replace(view.processing,outcome=replace(view.processing.outcome,mining_evidence_id='missing-evidence')))
+    monkeypatch.setattr(ApplicationService,'get_activity_performance',wrong)
+    monkeypatch.setattr(gateway,'generate',lambda *a,**k:pytest.fail('Invalid evidence must not invoke provider'))
+    assert client.post(url(analysis),json=body(analysis)).status_code in (404,409)
+
+
+def test_performance_missing_statistics_stays_null(client,analysis,monkeypatch):
+    from dataclasses import replace
+    from application.application_service import ApplicationService
+    original=ApplicationService.get_activity_performance
+    def unavailable(self,*args,**kwargs):
+        view=original(self,*args,**kwargs)
+        row=view.processing.activities[0]
+        return replace(view,processing=replace(view.processing,activities=(replace(row,statistics=None),)))
+    monkeypatch.setattr(ApplicationService,'get_activity_performance',unavailable)
+    def fake(prompt,context,*,response_schema):
+        row=next(f for f in context['facts'] if f.get('metric')=='processing_duration' and 'target' in f)
+        assert row['mean_seconds'] is None and row['zero_count'] is None and row['positive_count'] is None
+        return {'statements':[{'text':'Processing duration is unavailable for this activity.','fact_ids':[row['id']]}]},'mock-model'
+    monkeypatch.setattr(gateway,'generate',fake)
+    assert client.post(url(analysis),json=body(analysis)).status_code==200
