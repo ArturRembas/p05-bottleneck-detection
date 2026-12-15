@@ -6,7 +6,19 @@ from pathlib import Path
 from urllib.request import Request, urlopen, HTTPRedirectHandler, build_opener
 from urllib.error import HTTPError, URLError
 
-MODEL = 'gemini-3.8-flash'
+ALLOWED_MODELS = frozenset({
+    'gemini-3.8-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash-lite',
+})
+
+MODEL = os.environ.get(
+    'P05_GEMINI_MODEL', 'gemini-3.8-flash'
+)
+
+if MODEL not in ALLOWED_MODELS:
+    raise RuntimeError('Unsupported Gemini model configuration')
+
 PROMPT_VERSION = 'p05-demo-ai-0.1.2'
 logger = logging.getLogger('uvicorn.error')
 MAX_RESPONSE = 128 * 1024
