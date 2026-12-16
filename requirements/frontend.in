@@ -1,3 +1,5 @@
-# Draft direct dependencies only — create frontend.lock after validation.
+# Direct dependencies for the P05 Streamlit frontend.
 streamlit
-httpx
+altair
+pandas
+requests
