@@ -18,6 +18,54 @@ st.markdown('''<style>
 [data-testid=stSidebar] .block-container {padding-top: 1.5rem;}
 [data-testid=stMetricValue] {font-size: 1.8rem;}
 [data-testid=stMetricLabel] {font-weight: 500;}
+
+/* P05 demo visual polish v1 — presentation only */
+
+[data-testid="stAppViewContainer"] {
+    background: #f8fafc;
+}
+
+[data-testid="stSidebar"] {
+    background: #eef3f8;
+    border-right: 1px solid #dce5ef;
+}
+
+h1, h2, h3 {
+    color: #142b45;
+    letter-spacing: -0.025em;
+}
+
+[data-testid="stMetric"] {
+    background: #ffffff;
+    border: 1px solid #e0e8f1;
+    border-radius: 12px;
+    padding: 14px 18px;
+    box-shadow: 0 2px 8px rgba(20,43,69,0.04);
+}
+
+[data-testid="stMetricValue"] {
+    color: #173c61;
+    font-weight: 650;
+}
+
+[data-testid="stMetricLabel"] {
+    color: #536982;
+}
+
+[data-testid="stAlert"] {
+    border-radius: 10px;
+}
+
+.stButton button {
+    border-radius: 9px;
+    font-weight: 600;
+}
+
+button[kind="primary"]:not(:disabled) {
+    background-color: #205b8d;
+    border-color: #205b8d;
+}
+
 </style>''', unsafe_allow_html=True)
 BASE = os.environ.get('P05_API_URL', 'http://127.0.0.1:8011').rstrip('/')
 PREFIX = '/experimental/v1'
