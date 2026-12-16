@@ -19,7 +19,7 @@ st.markdown('''<style>
 [data-testid=stMetricValue] {font-size: 1.8rem;}
 [data-testid=stMetricLabel] {font-weight: 500;}
 </style>''', unsafe_allow_html=True)
-BASE = 'http://127.0.0.1:8011'
+BASE = os.environ.get('P05_API_URL', 'http://127.0.0.1:8011').rstrip('/')
 PREFIX = '/experimental/v1'
 TOKEN = os.environ.get('P05_DEMO_TOKEN', '')
 LEVY_SHA = 'ef2477450926aa650e83a038cc81578a048a31ee22dfb858b5eab2a7883a21e6'
