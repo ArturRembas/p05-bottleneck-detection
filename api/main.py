@@ -4,7 +4,23 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Query, Request, UploadFile
+from starlette.concurrency import run_in_threadpool
+
+from core.models.common import SourceFormat
+
+from application.application_service_protocol import (
+    ActorContext,
+    AnalysisService,
+    ApplicationError,
+    RegisterDatasetCommand,
+)
+
+from .dependencies import (
+    get_analysis_service,
+    get_trusted_context,
+)
+from .application_adapters import to_public_dataset_profile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -106,7 +122,9 @@ ERROR_RESPONSES: dict[int, dict[str, Any]] = {
     tags=["Dataset Ingestion"],
 )
 async def upload_dataset(
-    file: UploadFile = File(..., description="Event log in CSV or XES format")
+    file: UploadFile = File(..., description="Event log in CSV or XES format"),
+    service: AnalysisService | None = Depends(get_analysis_service),
+    context: ActorContext | None = Depends(get_trusted_context),
 ) -> Any:
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in ALLOWED_EXTENSIONS:
@@ -117,7 +135,63 @@ async def upload_dataset(
     if not content:
         raise APIError(422, "EMPTY_FILE", "The uploaded event log is empty.")
 
-    raise APIError(501, "DATASET_SERVICE_NOT_IMPLEMENTED", "Staged dataset profiling service pending integration.")
+    if service is None:
+        raise APIError(
+            501,
+            "DATASET_SERVICE_NOT_IMPLEMENTED",
+            "Staged dataset profiling service pending integration.",
+        )
+
+    if context is None:
+        raise APIError(
+            401,
+            "AUTHENTICATION_REQUIRED",
+            "Trusted actor context is required.",
+        )
+
+    command = RegisterDatasetCommand(
+        source_bytes=content,
+        source_format=SourceFormat(suffix.removeprefix(".")),
+    )
+
+    try:
+        profile = await run_in_threadpool(
+            service.register_dataset,
+            command,
+            context=context,
+        )
+    except ApplicationError as exc:
+        statuses = {
+            "AUTHENTICATION_REQUIRED": 401,
+            "AUTHORIZATION_DENIED": 403,
+            "FILE_TOO_LARGE": 413,
+            "UNSUPPORTED_LOG_FORMAT": 415,
+            "EMPTY_FILE": 422,
+            "SOURCE_PROFILE_INVALID": 422,
+            "INVALID_SOURCE": 422,
+            "SERVICE_NOT_IMPLEMENTED": 501,
+        }
+
+        status = statuses.get(exc.code.value, 500)
+
+        if status == 500:
+            raise APIError(
+                500,
+                "INTERNAL_ERROR",
+                "Application service operation failed.",
+            ) from exc
+
+        raise APIError(
+            status,
+            exc.code.value,
+            exc.message,
+            [
+                ErrorDetail(field=item.field, issue=item.issue)
+                for item in exc.details
+            ],
+        ) from exc
+
+    return to_public_dataset_profile(profile)
 
 
 # Mapping documents remain owned by TASK-03. These are reference-based

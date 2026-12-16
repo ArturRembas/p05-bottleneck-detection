@@ -1,0 +1,3 @@
+GET /experimental/v1/analyses/{analysis_id}/activity-performance 200
+GET /experimental/v1/analyses/{analysis_id}/cases 200
+GET /experimental/v1/analyses/{analysis_id}/cases/detail 200
